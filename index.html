@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>NeuraStaff - 学習成功確率AI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0f172a;
+      color: #fff;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      margin-top: 10px;
+      resize: none;
+    }
+
+    button {
+      margin-top: 10px;
+      padding: 12px;
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      background: #22c55e;
+      color: #000;
+      font-weight: bold;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .card {
+      background: #1e293b;
+      padding: 15px;
+      border-radius: 12px;
+      margin-top: 15px;
+    }
+
+    .small {
+      font-size: 12px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>📊 学習成功確率AI</h1>
+
+  <textarea id="input"
+    placeholder="例：TOEIC500→800を90日で達成したい。毎日120分勉強"></textarea>
+
+  <button onclick="analyze()">分析する</button>
+
+  <div id="result"></div>
+
+  <div class="card">
+    <h3>履歴</h3>
+    <div id="history"></div>
+  </div>
+
+  <script>
+    // 保存
+    function saveHistory(input, probability){
+      let history = JSON.parse(localStorage.getItem("history") || "[]");
+
+      history.push({
+        input,
+        probability,
+        date: new Date().toISOString()
+      });
+
+      localStorage.setItem("history", JSON.stringify(history));
+    }
+
+    // 取得
+    function getHistory(){
+      return JSON.parse(localStorage.getItem("history") || "[]");
+    }
+
+    // 成長
+    function getGrowth(){
+      const history = getHistory();
+
+      if(history.length < 2) return 0;
+
+      const last = history[history.length - 1].probability;
+      const prev = history[history.length - 2].probability;
+
+      return last - prev;
+    }
+
+    // 履歴表示
+    function renderHistory(){
+      const history = getHistory().slice(-5).reverse();
+
+      let html = "";
+
+      history.forEach(h => {
+        html += `
+          <div class="small">
+            ${new Date(h.date).toLocaleDateString()} - ${h.probability}%
+          </div>
+        `;
+      });
+
+      document.getElementById("history").innerHTML = html;
+    }
+
+    // 分析
+    function analyze(){
+
+      const input = document.getElementById("input").value;
+
+      if(!input){
+        alert("入力してください");
+        return;
+      }
+
+      const numbers = input.match(/\d+/g) || [];
+
+      let current = numbers[0] ? parseInt(numbers[0]) : 500;
+      let target = numbers[1] ? parseInt(numbers[1]) : 800;
+      let days = numbers[2] ? parseInt(numbers[2]) : 90;
+      let minutes = numbers[3] ? parseInt(numbers[3]) : 120;
+
+      let effort = days * minutes;
+      let improvement = effort * 0.02;
+      let expected = Math.round(current + improvement);
+
+      let probability = Math.min(100, Math.round((expected / target) * 100));
+
+      let problems = [];
+
+      if(minutes < 60) problems.push("学習時間不足");
+      if(days < 60) problems.push("期間が短い");
+      if(expected < target) problems.push("目標が高すぎる");
+
+      let html = `
+        <h2>成功確率：${probability}%</h2>
+
+        <p>▶ 予想スコア：${expected}</p>
+
+        <p>▶ 問題点</p>
+        ${problems.length ? problems.map(p => `<p>・${p}</p>`).join("") : "<p>問題なし</p>"}
+
+        <p>▶ 改善案</p>
+        <p>・毎日 +30分 → ${Math.min(100, probability+15)}%</p>
+        <p>・期間 +30日 → ${Math.min(100, probability+10)}%</p>
+
+        <p class="small">※簡易モデルによる推定</p>
+      `;
+
+      saveHistory(input, probability);
+
+      const growth = getGrowth();
+
+      html += `<p>▶ 前回比：${growth >= 0 ? "+" : ""}${growth}%</p>`;
+
+      document.getElementById("result").innerHTML =
+        `<div class="card">${html}</div>`;
+
+      renderHistory();
+    }
+
+    // 初期化
+    renderHistory();
+  </script>
+
+</body>
+</html>
